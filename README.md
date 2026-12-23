@@ -173,6 +173,7 @@ O arquivo `.env` deve conter as seguintes variáveis:
 | `GOOGLE_CLIENT_ID` | Client ID do Google OAuth | `seu-client-id.apps.googleusercontent.com` |
 | `GOOGLE_CLIENT_SECRET` | Client Secret do Google OAuth | `seu-client-secret` |
 | `FRONTEND_URL` | URL do frontend da aplicação | `http://localhost:3000` |
+| `MOBILE_APP_ORIGIN` | Scheme do app mobile (Expo), terminando em `://` | `treinos://` |
 | `API_URL` | URL base da API | `http://localhost:3333` |
 | `PORT` | Porta que a API irá escutar | `3333` |
 | `GOOGLE_GENERATIVE_AI_API_KEY` | API Key do Google Generative AI (Gemini) | `sua-api-key` |
