@@ -1,12 +1,13 @@
 # Problemas conhecidos
 
-Problemas encontrados na análise do código em 23/12/2026 (commit `0d435c5`), por leitura, sem reprodução com a API rodando. Nenhum foi corrigido ainda. Ao resolver um item, marque-o na tabela.
+Problemas encontrados na análise do código em 23/12/2026 (commit `0d435c5`) e reproduzidos com a API num banco temporário. Nenhum foi corrigido ainda. Ao resolver um item, marque-o na tabela.
 
 | # | Problema | Gravidade | Resolvido |
 |---|---|---|---|
 | 1 | Criar um plano pode desativar o plano de outro usuário | Alta | [ ] |
 | 2 | Cada dia de treino só pode ser iniciado uma vez | Média | [ ] |
 | 3 | `POST /workout-plans` recusa dia de descanso com duração 0 | Baixa | [ ] |
+| 4 | O sábado nunca aparece como treinado na `/home` | Média | [ ] |
 
 ## 1. Criar um plano pode desativar o plano de outro usuário
 
@@ -58,3 +59,17 @@ Se a escolha for por data, definir também o fuso horário. Hoje os cálculos po
 **O que acontece:** o schema exige `estimatedDurationInSeconds` de no mínimo 1, inclusive quando `isRest` é `true`. Já o prompt da IA (`src/routes/ai.ts`) define que dias de descanso têm duração 0. O chat não é afetado, porque a tool tem um schema próprio, mas um cliente que envie o mesmo plano pela rota recebe erro de validação.
 
 **Correção sugerida:** aceitar 0 com `z.number().min(0)`. Se for importante garantir duração nos dias de treino, exigir valor maior que 0 apenas quando `isRest` for `false`.
+
+## 4. O sábado nunca aparece como treinado na `/home`
+
+**Onde:** `src/use-cases/GetHomeData.ts`, no cálculo de `weekEnd`. Afeta `consistencyByDay` em `GET /home/:date`.
+
+**O que acontece:** a semana vai de domingo a sábado, mas o fim da consulta é recuado em um dia:
+
+```ts
+const weekEnd = currentDate.endOf('week').subtract(1, 'day')
+```
+
+As sessões são buscadas só até sexta-feira, enquanto a resposta traz os 7 dias. Um treino concluído no sábado aparece como não iniciado e não concluído. A sequência (`workoutStreak`) usa outra consulta e não é afetada.
+
+**Correção sugerida:** remover o `.subtract(1, 'day')`.
