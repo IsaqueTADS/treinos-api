@@ -67,3 +67,8 @@ uploads/
 
 @request/*
 doc/*
+
+# ========================
+# Claude Code (local)
+# ========================
+.claude/settings.local.json

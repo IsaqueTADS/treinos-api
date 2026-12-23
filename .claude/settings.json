@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "attribution": {
+    "commit": "",
+    "pr": "",
+    "sessionUrl": false
+  },
+  "permissions": {
+    "allow": [
+      "Bash(pnpm exec tsc --noEmit)",
+      "Bash(pnpm exec eslint .)",
+      "Bash(pnpm exec prisma validate)",
+      "Bash(pnpm db:generate)",
+      "PowerShell(pnpm exec tsc --noEmit)",
+      "PowerShell(pnpm exec eslint .)",
+      "PowerShell(pnpm exec prisma validate)",
+      "PowerShell(pnpm db:generate)",
+      "mcp__claude_ai_Context7__resolve-library-id",
+      "mcp__claude_ai_Context7__query-docs",
+      "mcp__claude_ai_Graphify__query_graph",
+      "mcp__claude_ai_Graphify__graph_stats",
+      "mcp__claude_ai_Graphify__list_repositories",
+      "mcp__claude_ai_Graphify__graphify_find",
+      "mcp__claude_ai_Graphify__graphify_node",
+      "mcp__claude_ai_Graphify__graphify_callers",
+      "mcp__claude_ai_Graphify__graphify_impact",
+      "mcp__claude_ai_Graphify__graphify_file_neighbors"
+    ],
+    "ask": [
+      "Bash(pnpm db:push *)",
+      "Bash(pnpm db:push:reset *)",
+      "Bash(pnpm exec prisma migrate reset *)",
+      "PowerShell(pnpm db:push *)",
+      "PowerShell(pnpm db:push:reset *)",
+      "PowerShell(pnpm exec prisma migrate reset *)"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.local)",
+      "Read(./.env.production)"
+    ]
+  }
+}
