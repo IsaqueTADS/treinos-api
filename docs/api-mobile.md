@@ -13,7 +13,7 @@ O OpenAPI não mostra tudo: faltam o body de `POST /ai`, o erro 400 da maioria d
 
 - API REST em JSON para planos de treino semanais, com um personal trainer por IA que cria os planos pelo chat.
 - **Autenticação:** Better-Auth, com sessão em cookie. Login por e-mail e senha ou Google.
-- **Antes do login mobile funcionar por completo, a API precisa de um ajuste.** Veja [Autenticação](#autenticação).
+- **A API já está preparada para o app**, com o scheme provisório `treinos://`. Veja [Autenticação](#autenticação).
 - Um usuário tem um plano ativo. O plano tem dias da semana, cada dia tem exercícios, e cada treino feito é uma sessão.
 
 ## Tecnologias
@@ -34,67 +34,146 @@ O OpenAPI não mostra tudo: faltam o body de `POST /ai`, o erro 400 da maioria d
 | Local | `http://localhost:3333` |
 | Produção | `https://api-apptreinos.isaque.dev.br` |
 
-Documentação interativa em `/docs`. Num celular físico, `localhost` é o próprio aparelho: use o IP da máquina na rede e configure `API_URL` com esse mesmo endereço no `.env` da API.
+Documentação interativa em `/docs`. Num celular físico, `localhost` é o próprio aparelho: veja [Desenvolvimento local](#desenvolvimento-local).
 
 ## Autenticação
 
-### Como funciona hoje
+A mesma API atende o site em Next.js e o app. As contas e os dados são os mesmos; muda só a forma de guardar e enviar a sessão.
 
-1. O login devolve o cookie `better-auth.session_token` (`HttpOnly`, `SameSite=Lax`). Em HTTPS, o nome ganha o prefixo `__Secure-`.
-2. As rotas protegidas leem esse cookie. Sem ele, respondem 401.
+### Como funciona
+
+1. O login cria uma sessão e devolve o cookie `better-auth.session_token`. Em produção, o nome ganha o prefixo `__Secure-`.
+2. As rotas protegidas leem esse cookie no header `Cookie`. Sem ele, respondem 401.
 3. A sessão dura 7 dias e é renovada com o uso, no máximo uma vez por dia.
+
+No site, o navegador faz isso sozinho. No app, o plugin `expoClient` do Better-Auth guarda o cookie no armazenamento seguro do celular e identifica o app para a API pelo header `expo-origin`.
 
 O campo `token` da resposta de login **não serve** como `Authorization: Bearer`: testado, responde 401.
 
-### O que impede o mobile hoje
+### O que já está pronto na API
 
-A API só confia na origem do frontend web (`FRONTEND_URL`). Resultados dos testes:
+- O plugin `expo()` está ativo em `src/lib/auth.ts`.
+- A API confia no scheme definido pela variável `MOBILE_APP_ORIGIN`. Qualquer outro recebe 403 (`INVALID_ORIGIN` ou `INVALID_CALLBACK_URL`).
+- **`treinos://` é provisório.** É o valor padrão durante o desenvolvimento; o nome definitivo será escolhido antes de publicar o app.
+- Nada muda no Google Cloud Console: o Google volta para a API, e ela devolve o usuário ao app.
 
-| Situação | Resultado |
-|---|---|
-| Login por e-mail sem cookie e sem `Origin` | funciona |
-| `POST` em `/api/auth/*` com cookie e sem `Origin`, inclusive logout | 403 `MISSING_OR_NULL_ORIGIN` |
-| `POST` em `/api/auth/*` com cookie e `Origin: myapp://` | 403 `INVALID_ORIGIN` |
-| Login Google com `callbackURL: "myapp://home"` | 403 `INVALID_CALLBACK_URL` |
+Cadastro, login, logout e login com Google foram testados simulando o app, com as respostas do Google simuladas. Falta validar num aparelho real.
 
-### Ajuste necessário na API
+**Confira se a versão publicada já tem o ajuste** antes de testar contra a produção:
 
-Ainda **não implementado**. Os exemplos seguem a documentação do Better-Auth para Expo e não foram testados neste projeto. Troque `myapp` pelo scheme definido no `app.json` do app.
-
-**Na API**, instale `@better-auth/expo` na mesma versão do `better-auth` e altere `src/lib/auth.ts`:
-
-```ts
-import { expo } from "@better-auth/expo";
-
-trustedOrigins: [env.FRONTEND_URL, "myapp://"], // scheme do app
-plugins: [openAPI(), expo()],
+```bash
+curl -s -o /dev/null -w "%{http_code}" https://api-apptreinos.isaque.dev.br/api/auth/expo-authorization-proxy
 ```
 
-**No app**, instale `better-auth`, `@better-auth/expo` e `expo-secure-store`:
+`400` indica que já tem. `404` indica que o deploy ainda não foi feito.
+
+### Configuração do app
+
+Instale as dependências, com o Better-Auth na mesma versão da API:
+
+```bash
+npx expo install expo-secure-store expo-web-browser expo-linking expo-constants expo-network
+npm install --save-exact better-auth@1.6.18 @better-auth/expo@1.6.18
+```
+
+Use Expo SDK 53 ou superior: o Better-Auth depende de package exports no Metro, ativos por padrão a partir dessa versão. Não os desative no `metro.config.js`.
+
+Defina o scheme no `app.json`. Ele precisa ser igual ao `MOBILE_APP_ORIGIN` da API, sem o `://`:
+
+```json
+{ "expo": { "scheme": "treinos" } }
+```
+
+Para trocar o nome depois, mude nos dois lados: `MOBILE_APP_ORIGIN` na API e `scheme` no `app.json`. No app, isso exige gerar um novo build; uma atualização OTA não basta. Por isso, leia o scheme do `app.json` em vez de repeti-lo no código, como abaixo.
+
+Crie o client:
 
 ```ts
+// lib/auth-client.ts
 import { expoClient } from "@better-auth/expo/client";
 import { createAuthClient } from "better-auth/react";
 import * as SecureStore from "expo-secure-store";
 
+export const API_URL = process.env.EXPO_PUBLIC_API_URL!; // sem barra no final
+
 export const authClient = createAuthClient({
   baseURL: API_URL,
   plugins: [
-    expoClient({ scheme: "myapp", storagePrefix: "myapp", storage: SecureStore }),
+    expoClient({
+      // sem "scheme": o plugin usa o do app.json
+      storagePrefix: "treinos", // só nomeia os dados salvos no aparelho
+      storage: SecureStore,
+    }),
   ],
 });
 ```
 
-Nas chamadas às outras rotas, envie o cookie manualmente:
+### Login, cadastro e logout
+
+Use sempre o `authClient`. Se chamar as rotas `/api/auth/*` com `fetch` direto, a sessão não é guardada e o logout recebe 403.
 
 ```ts
-const response = await fetch(`${API_URL}/me`, {
-  headers: { Cookie: authClient.getCookie() },
-  credentials: "omit", // evita conflito com o cookie definido acima
-});
+await authClient.signUp.email({ name, email, password });
+await authClient.signIn.email({ email, password });
+await authClient.signOut();
+
+const { data: session, isPending } = authClient.useSession();
 ```
 
+Cada chamada devolve `{ data, error }`. Confira `error` antes de navegar.
+
+Login com Google:
+
+```ts
+const { error } = await authClient.signIn.social({
+  provider: "google",
+  callbackURL: "/home", // vira treinos://home
+});
+if (!error) {
+  const { data } = await authClient.getSession();
+  if (data) router.replace("/home"); // sem sessão, o usuário fechou o navegador
+}
+```
+
+O app abre o navegador do sistema, o usuário escolhe a conta e volta para o app já com a sessão guardada. A navegação depois disso é por conta do app.
+
+### Chamadas às outras rotas
+
+Fora do `authClient`, envie o cookie manualmente. Centralize isso numa função:
+
+```ts
+// lib/api.ts
+import { API_URL, authClient } from "./auth-client";
+
+export const requestApi = async <T>(
+  path: string,
+  options: { method?: string; body?: unknown } = {},
+): Promise<T> => {
+  const response = await fetch(`${API_URL}${path}`, {
+    method: options.method ?? "GET",
+    credentials: "omit", // evita conflito com o cookie definido abaixo
+    headers: {
+      Cookie: authClient.getCookie(),
+      ...(options.body !== undefined && { "Content-Type": "application/json" }),
+    },
+    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+  });
+  if (!response.ok) throw await response.json();
+  return response.json() as Promise<T>;
+};
+```
+
+Só envie `Content-Type: application/json` quando houver body. Em `POST .../sessions`, que não tem body, esse header causa 400 `FST_ERR_CTP_EMPTY_JSON_BODY`.
+
+### Desenvolvimento local
+
+- No `.env` da API, defina `API_URL` com o IP da máquina, como `http://192.168.0.10:3333`, e use o mesmo valor em `EXPO_PUBLIC_API_URL`.
+- No Expo Go, o app usa `exp://` em vez de `treinos://`. A API só aceita `exp://` com `NODE_ENV=development` escrito no `.env`. Em produção, ele é recusado.
+- Para o login com Google, use um development build e aponte para a API de produção. O Google não aceita endereços de IP local como retorno.
+
 ### Rotas principais
+
+Referência do que o `authClient` chama por baixo.
 
 **`POST /api/auth/sign-up/email`** cria a conta e já inicia a sessão. A senha tem de 8 a 128 caracteres.
 
@@ -177,6 +256,8 @@ A contagem é por IP. Ao receber 429, aguarde os segundos indicados no header `r
 | `/ai` | 20 a cada 10 minutos |
 | `/api/auth/*` | 80 a cada 10 minutos |
 | demais | 150 a cada 14 minutos |
+
+Em produção, login e cadastro têm um limite extra do Better-Auth: 3 tentativas a cada 10 segundos. O erro é 429 com `{ "message" }`, e o tempo de espera vem no header `x-retry-after`. Desabilite o botão enquanto a chamada estiver em andamento.
 
 Evite polling e guarde respostas em cache: 150 requisições em 14 minutos acabam rápido se cada tela refizer todas as buscas. Usuários na mesma rede dividem o limite.
 
@@ -375,7 +456,7 @@ Resumo do plano: `id`, `name` e `workoutDays`, em que cada dia tem `id`, `weekDa
 
 ### `POST .../sessions`
 
-Inicia o treino, sem body. O horário de início é o do servidor. Resposta 201:
+Inicia o treino, sem body e sem `Content-Type`. O horário de início é o do servidor. Resposta 201:
 
 ```json
 { "userWorkoutSessionId": "dc0e2197-d9bb-4928-ada0-9ea898b8b208" }
