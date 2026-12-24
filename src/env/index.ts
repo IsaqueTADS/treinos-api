@@ -8,7 +8,7 @@ const envSchema = z.object({
   GOOGLE_CLIENT_ID: z.string().min(5),
   GOOGLE_CLIENT_SECRET: z.string().min(5),
   FRONTEND_URL: z.string().min(5).default("http://localhost:3000"),
-  MOBILE_APP_ORIGIN: z.string().endsWith("://").default("treinos://"),
+  MOBILE_APP_ORIGIN: z.string().endsWith("://").default("fitaipro://"),
   API_URL: z.string().min(5).default("http://localhost:3333"),
   PORT: z.string().min(4).default("3333"),
   GOOGLE_GENERATIVE_AI_API_KEY: z.string().min(4),
