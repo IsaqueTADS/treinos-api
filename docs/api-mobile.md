@@ -13,7 +13,7 @@ O OpenAPI não mostra tudo: faltam o body de `POST /ai`, o erro 400 da maioria d
 
 - API REST em JSON para planos de treino semanais, com um personal trainer por IA que cria os planos pelo chat.
 - **Autenticação:** Better-Auth, com sessão em cookie. Login por e-mail e senha ou Google.
-- **A API já está preparada para o app**, com o scheme provisório `treinos://`. Veja [Autenticação](#autenticação).
+- **A API já está preparada para o app**, com o scheme `fitaipro://`. Veja [Autenticação](#autenticação).
 - Um usuário tem um plano ativo. O plano tem dias da semana, cada dia tem exercícios, e cada treino feito é uma sessão.
 
 ## Tecnologias
@@ -54,7 +54,7 @@ O campo `token` da resposta de login **não serve** como `Authorization: Bearer`
 
 - O plugin `expo()` está ativo em `src/lib/auth.ts`.
 - A API confia no scheme definido pela variável `MOBILE_APP_ORIGIN`. Qualquer outro recebe 403 (`INVALID_ORIGIN` ou `INVALID_CALLBACK_URL`).
-- **`treinos://` é provisório.** É o valor padrão durante o desenvolvimento; o nome definitivo será escolhido antes de publicar o app.
+- **`fitaipro://` é o scheme do app** e o valor padrão da variável.
 - Nada muda no Google Cloud Console: o Google volta para a API, e ela devolve o usuário ao app.
 
 Cadastro, login, logout e login com Google foram testados simulando o app, com as respostas do Google simuladas. Falta validar num aparelho real.
@@ -81,7 +81,7 @@ Use Expo SDK 53 ou superior: o Better-Auth depende de package exports no Metro, 
 Defina o scheme no `app.json`. Ele precisa ser igual ao `MOBILE_APP_ORIGIN` da API, sem o `://`:
 
 ```json
-{ "expo": { "scheme": "treinos" } }
+{ "expo": { "scheme": "fitaipro" } }
 ```
 
 Para trocar o nome depois, mude nos dois lados: `MOBILE_APP_ORIGIN` na API e `scheme` no `app.json`. No app, isso exige gerar um novo build; uma atualização OTA não basta. Por isso, leia o scheme do `app.json` em vez de repeti-lo no código, como abaixo.
@@ -127,7 +127,7 @@ Login com Google:
 ```ts
 const { error } = await authClient.signIn.social({
   provider: "google",
-  callbackURL: "/home", // vira treinos://home
+  callbackURL: "/home", // vira fitaipro://home
 });
 if (!error) {
   const { data } = await authClient.getSession();
@@ -168,7 +168,7 @@ Só envie `Content-Type: application/json` quando houver body. Em `POST .../sess
 ### Desenvolvimento local
 
 - No `.env` da API, defina `API_URL` com o IP da máquina, como `http://192.168.0.10:3333`, e use o mesmo valor em `EXPO_PUBLIC_API_URL`.
-- No Expo Go, o app usa `exp://` em vez de `treinos://`. A API só aceita `exp://` com `NODE_ENV=development` escrito no `.env`. Em produção, ele é recusado.
+- No Expo Go, o app usa `exp://` em vez de `fitaipro://`. A API só aceita `exp://` com `NODE_ENV=development` escrito no `.env`. Em produção, ele é recusado.
 - Para o login com Google, use um development build e aponte para a API de produção. O Google não aceita endereços de IP local como retorno.
 
 ### Rotas principais

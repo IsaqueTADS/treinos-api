@@ -72,7 +72,7 @@ src/
 
 Required vars (validated by Zod on startup):
 `DATABASE_URL`, `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_GENERATIVE_AI_API_KEY`.
-Optional: `FRONTEND_URL` (default `http://localhost:3000`), `MOBILE_APP_ORIGIN` (default `treinos://`, scheme of the Expo app), `API_URL` (default `http://localhost:3333`), `PORT` (default `3333`), `NODE_ENV` (default `development`).
+Optional: `FRONTEND_URL` (default `http://localhost:3000`), `MOBILE_APP_ORIGIN` (default `fitaipro://`, scheme of the Expo app), `API_URL` (default `http://localhost:3333`), `PORT` (default `3333`), `NODE_ENV` (default `development`).
 
 ## Infrastructure
 
